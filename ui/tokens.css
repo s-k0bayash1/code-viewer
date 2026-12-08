@@ -1,0 +1,54 @@
+/* シンタックスハイライトの配色。コード表示とMarkdownプレビューで共用する。 */
+:root {
+  --tk-comment: #6e7781;
+  --tk-keyword: #cf222e;
+  --tk-string: #0a3069;
+  --tk-number: #0550ae;
+  --tk-constant: #0550ae;
+  --tk-function: #8250df;
+  --tk-type: #953800;
+  --tk-tag: #116329;
+  --tk-attribute: #0550ae;
+  --tk-property: #0550ae;
+  --tk-variable-builtin: #953800;
+  --tk-module: #24292f;
+  --tk-operator: #cf222e;
+  --tk-punct: #57606a;
+  --tk-escape: #116329;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tk-comment: #8b949e;
+    --tk-keyword: #ff7b72;
+    --tk-string: #a5d6ff;
+    --tk-number: #79c0ff;
+    --tk-constant: #79c0ff;
+    --tk-function: #d2a8ff;
+    --tk-type: #ffa657;
+    --tk-tag: #7ee787;
+    --tk-attribute: #79c0ff;
+    --tk-property: #79c0ff;
+    --tk-variable-builtin: #ffa657;
+    --tk-module: #e6edf3;
+    --tk-operator: #ff7b72;
+    --tk-punct: #8b949e;
+    --tk-escape: #7ee787;
+  }
+}
+.t-comment { color: var(--tk-comment); font-style: italic; }
+.t-keyword, .t-label { color: var(--tk-keyword); }
+.t-string, .t-character { color: var(--tk-string); }
+.t-string.t-escape, .t-escape { color: var(--tk-escape); }
+.t-string.t-special { color: var(--tk-escape); }
+.t-number, .t-boolean, .t-constant { color: var(--tk-constant); }
+.t-function, .t-constructor { color: var(--tk-function); }
+.t-function.t-macro { color: var(--tk-function); font-style: italic; }
+.t-type { color: var(--tk-type); }
+.t-tag { color: var(--tk-tag); }
+.t-attribute { color: var(--tk-attribute); }
+.t-property { color: var(--tk-property); }
+.t-variable.t-builtin, .t-variable.t-parameter { color: var(--tk-variable-builtin); }
+.t-module { color: var(--tk-module); }
+.t-operator { color: var(--tk-operator); }
+.t-punctuation { color: var(--tk-punct); }
+.t-embedded { color: inherit; }

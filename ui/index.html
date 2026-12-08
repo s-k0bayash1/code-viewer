@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="light dark">
+  <title>Code Viewer</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header id="toolbar">
+    <button id="btn-back" class="icon" title="戻る (⌘[)" disabled>&#x2039;</button>
+    <button id="btn-forward" class="icon" title="進む (⌘])" disabled>&#x203A;</button>
+    <div id="crumbs"></div>
+    <div id="view-toggle" hidden>
+      <button data-mode="code">コード</button>
+      <button data-mode="preview">プレビュー</button>
+    </div>
+    <span id="index-status"></span>
+    <button id="btn-open" title="フォルダを開く (⌘O)">開く</button>
+  </header>
+
+  <div id="main">
+    <aside id="sidebar">
+      <div id="tree" tabindex="0"></div>
+      <div id="outline-head">アウトライン</div>
+      <div id="outline"></div>
+    </aside>
+    <div id="splitter"></div>
+    <section id="content">
+      <div id="welcome">
+        <h1>Code Viewer</h1>
+        <p>フォルダを開くか、ウィンドウにドロップしてください。</p>
+        <p><button id="btn-open-2">フォルダを開く</button></p>
+        <table class="keys">
+          <tr><td>⌘P</td><td>ファイルを開く</td></tr>
+          <tr><td>⌘T</td><td>シンボルを検索</td></tr>
+          <tr><td>⌘クリック / F12</td><td>定義へジャンプ</td></tr>
+          <tr><td>⌘[ / ⌘]</td><td>戻る / 進む</td></tr>
+          <tr><td>⌘F</td><td>ファイル内検索</td></tr>
+          <tr><td>⌘L</td><td>行へ移動</td></tr>
+          <tr><td>⌘⇧V</td><td>コード / プレビュー切替</td></tr>
+        </table>
+      </div>
+      <div id="code" hidden></div>
+      <iframe id="preview" hidden></iframe>
+      <div id="message" hidden></div>
+    </section>
+  </div>
+
+  <div id="findbar" hidden>
+    <input id="find-input" placeholder="ファイル内を検索" spellcheck="false">
+    <span id="find-count"></span>
+    <button id="find-prev" class="icon" title="前へ (⇧Enter)">&#x2191;</button>
+    <button id="find-next" class="icon" title="次へ (Enter)">&#x2193;</button>
+    <button id="find-close" class="icon" title="閉じる (Esc)">&#xD7;</button>
+  </div>
+
+  <div id="palette" hidden>
+    <div class="box">
+      <input id="palette-input" spellcheck="false" autocomplete="off">
+      <div id="palette-list"></div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
