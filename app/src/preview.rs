@@ -11,6 +11,8 @@ use crate::Workspace;
 
 const TOKENS_CSS: &str = include_str!("../../ui/tokens.css");
 const MARKDOWN_CSS: &str = include_str!("../../ui/markdown.css");
+const MARKDOWN_CSP: &str = "default-src 'none'; img-src cvfile: data: https: http:; \
+     style-src 'unsafe-inline' cvfile:; media-src cvfile: https:";
 
 fn mime(path: &Path) -> &'static str {
     let ext = path
@@ -80,7 +82,12 @@ pub fn respond(ws: Option<&Workspace>, request: &Request<Vec<u8>>) -> Response<V
         return error(StatusCode::NOT_FOUND, "not found");
     };
     if path.is_dir() {
-        path = path.join("index.html");
+        // index.html がフォルダ外へのシンボリックリンクの場合に備えて、もう一度検査する
+        let index_rel = format!("{}/index.html", rel.trim_end_matches('/'));
+        let Some(p) = ws.resolve(index_rel.trim_start_matches('/')) else {
+            return error(StatusCode::NOT_FOUND, "not found");
+        };
+        path = p;
     }
     let Ok(bytes) = std::fs::read(&path) else {
         return error(StatusCode::NOT_FOUND, "not found");
@@ -90,18 +97,17 @@ pub fn respond(ws: Option<&Workspace>, request: &Request<Vec<u8>>) -> Response<V
         path.extension().and_then(|e| e.to_str()).map(|e| e.to_ascii_lowercase()).as_deref(),
         Some("md" | "markdown" | "mdx")
     );
-    let (body, content_type) = if is_md {
+    let mut res = Response::builder().header(header::CACHE_CONTROL, "no-store");
+    let body = if is_md {
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
-        (
-            markdown_document(name, &String::from_utf8_lossy(&bytes)),
-            "text/html; charset=utf-8",
-        )
+        // Markdown内の生HTMLは画像とスタイル以外を読み込ませない（画像はバッジなど外部も許可）
+        res = res
+            .header(header::CONTENT_TYPE, "text/html; charset=utf-8")
+            .header(header::CONTENT_SECURITY_POLICY, MARKDOWN_CSP);
+        markdown_document(name, &String::from_utf8_lossy(&bytes))
     } else {
-        (bytes, mime(&path))
+        res = res.header(header::CONTENT_TYPE, mime(&path));
+        bytes
     };
-    Response::builder()
-        .header(header::CONTENT_TYPE, content_type)
-        .header(header::CACHE_CONTROL, "no-store")
-        .body(body)
-        .unwrap()
+    res.body(body).unwrap()
 }
