@@ -10,7 +10,8 @@ use std::time::Instant;
 use cv_core::index::{extract_defs, walker, TagsContext};
 use cv_core::{highlight_lines, lang_for_path, Def, Index};
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tauri_plugin_dialog::DialogExt;
 
 /// これより大きいファイルは先頭だけ表示する
@@ -317,6 +318,41 @@ async fn file_outline(state: State<'_, AppState>, rel: String) -> CmdResult<Vec<
     Ok(defs)
 }
 
+/// macOS標準メニューから「ウィンドウを閉じる」の⌘Wを外したメニュー。⌘Wは画面側でタブを閉じるのに使う。
+fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
+    let app_menu = SubmenuBuilder::new(app, "Code Viewer")
+        .about(None)
+        .separator()
+        .services()
+        .separator()
+        .hide()
+        .hide_others()
+        .show_all()
+        .separator()
+        .quit()
+        .build()?;
+    let edit = SubmenuBuilder::new(app, "編集")
+        .undo()
+        .redo()
+        .separator()
+        .cut()
+        .copy()
+        .paste()
+        .select_all()
+        .build()?;
+    let close = MenuItemBuilder::with_id("close-window", "ウィンドウを閉じる")
+        .accelerator("CmdOrCtrl+Shift+W")
+        .build(app)?;
+    let window = SubmenuBuilder::new(app, "ウィンドウ")
+        .minimize()
+        .maximize()
+        .fullscreen()
+        .separator()
+        .item(&close)
+        .build()?;
+    MenuBuilder::new(app).items(&[&app_menu, &edit, &window]).build()
+}
+
 fn main() {
     let state = AppState::default();
     *state.initial_path.lock().unwrap() = std::env::args().nth(1);
@@ -324,6 +360,14 @@ fn main() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(state)
+        .menu(app_menu)
+        .on_menu_event(|app, event| {
+            if event.id() == "close-window" {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.close();
+                }
+            }
+        })
         .register_asynchronous_uri_scheme_protocol("cvfile", |ctx, request, responder| {
             let app = ctx.app_handle().clone();
             std::thread::spawn(move || {

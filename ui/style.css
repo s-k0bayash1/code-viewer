@@ -100,7 +100,73 @@ button.icon { width: 26px; padding: 2px 0; font-size: 15px; line-height: 1; }
 }
 #splitter { width: 4px; cursor: col-resize; border-left: 1px solid var(--border); flex: none; }
 #splitter:hover, #splitter.drag { background: var(--accent); }
-#content { flex: 1; min-width: 0; position: relative; display: flex; }
+
+/* 分割した領域（ペイン）とタブ */
+#panes { flex: 1; min-width: 0; display: flex; }
+.pane { flex: 1 1 0; min-width: 180px; display: flex; flex-direction: column; }
+.psplit { width: 4px; cursor: col-resize; border-left: 1px solid var(--border); flex: none; }
+.psplit:hover, .psplit.drag { background: var(--accent); }
+.tabbar {
+  display: flex;
+  height: 32px;
+  flex: none;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+}
+.tabs { flex: 1; min-width: 0; display: flex; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tabs::-webkit-scrollbar { display: none; }
+.tabbar .split { margin: 3px 6px; flex: none; }
+.tab {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 240px;
+  padding: 0 5px 0 12px;
+  margin-bottom: -1px;
+  border-right: 1px solid var(--border);
+  white-space: nowrap;
+  color: var(--muted);
+  flex: none;
+}
+.tab .nm { overflow: hidden; text-overflow: ellipsis; }
+.tab .dir { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; }
+.tab.transient .nm { font-style: italic; }
+.tab.on { background: var(--bg); color: var(--fg); }
+.pane.active .tab.on { box-shadow: inset 0 2px var(--accent); }
+.tab .x {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  font-size: 14px;
+  visibility: hidden;
+}
+.tab:hover .x, .tab.on .x { visibility: visible; }
+.tab .x:hover { background: var(--hover); }
+.tab.drop-before { box-shadow: inset 2px 0 var(--accent); }
+.tab.drop-after { box-shadow: inset -2px 0 var(--accent); }
+.tabs.drop-end { box-shadow: inset 2px 0 var(--accent); }
+.tab-ghost {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  padding: 4px 10px;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 6px 20px #0003;
+}
+.body { flex: 1; min-height: 0; position: relative; display: flex; }
+.body.drop-target::after, .body.drop-split::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  opacity: .12;
+  pointer-events: none;
+}
+.body.drop-split::after { left: 50%; }
 
 /* ファイルツリー */
 #tree { flex: 2; overflow: auto; padding: 4px 0; outline: none; }
@@ -146,7 +212,7 @@ button.icon { width: 26px; padding: 2px 0; font-size: 15px; line-height: 1; }
 }
 
 /* コード表示 */
-#code {
+.code {
   flex: 1;
   overflow: auto;
   font: 12.5px/var(--lh) var(--code-font);
@@ -182,15 +248,15 @@ button.icon { width: 26px; padding: 2px 0; font-size: 15px; line-height: 1; }
   user-select: none;
 }
 .L.hit, .L.hit::before { background: var(--line-hit); }
-body.meta #code { cursor: pointer; }
+body.meta .code { cursor: pointer; }
 ::highlight(find) { background-color: var(--find); }
 ::highlight(find-current) { background-color: var(--find-current); color: #000; }
 ::highlight(target) { background-color: var(--find); text-decoration: underline; }
 
-#preview { flex: 1; border: 0; width: 100%; height: 100%; background: var(--bg); }
-#image-view { flex: 1; overflow: auto; display: grid; place-items: center; padding: 24px; }
-#image-view img { max-width: 100%; background: repeating-conic-gradient(#8882 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
-#message, #welcome {
+.preview { flex: 1; border: 0; width: 100%; height: 100%; background: var(--bg); }
+.image-view { flex: 1; overflow: auto; display: grid; place-items: center; padding: 24px; }
+.image-view img { max-width: 100%; background: repeating-conic-gradient(#8882 0 25%, transparent 0 50%) 0 0 / 16px 16px; }
+.message, #welcome {
   flex: 1;
   padding: 48px;
   color: var(--muted);
@@ -202,8 +268,8 @@ body.meta #code { cursor: pointer; }
 
 /* ファイル内検索 */
 #findbar {
-  position: fixed;
-  top: 46px;
+  position: absolute;
+  top: 8px;
   right: 18px;
   display: flex;
   gap: 4px;
@@ -275,5 +341,5 @@ body.meta #code { cursor: pointer; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.item .code { font-family: var(--code-font); font-size: 12px; }
+.item .mono { font-family: var(--code-font); font-size: 12px; }
 .empty { padding: 14px; color: var(--muted); }

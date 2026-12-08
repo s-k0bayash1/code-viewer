@@ -27,25 +27,24 @@
       <div id="outline"></div>
     </aside>
     <div id="splitter"></div>
-    <section id="content">
-      <div id="welcome">
-        <h1>Code Viewer</h1>
-        <p>フォルダを開くか、ウィンドウにドロップしてください。</p>
-        <p><button id="btn-open-2">フォルダを開く</button></p>
-        <table class="keys">
-          <tr><td>⌘P</td><td>ファイルを開く</td></tr>
-          <tr><td>⌘T</td><td>シンボルを検索</td></tr>
-          <tr><td>⌘クリック / F12</td><td>定義へジャンプ</td></tr>
-          <tr><td>⌘[ / ⌘]</td><td>戻る / 進む</td></tr>
-          <tr><td>⌘F</td><td>ファイル内検索</td></tr>
-          <tr><td>⌘L</td><td>行へ移動</td></tr>
-          <tr><td>⌘⇧V</td><td>コード / プレビュー切替</td></tr>
-        </table>
-      </div>
-      <div id="code" hidden></div>
-      <iframe id="preview" hidden></iframe>
-      <div id="message" hidden></div>
+    <section id="welcome">
+      <h1>Code Viewer</h1>
+      <p>フォルダを開くか、ウィンドウにドロップしてください。</p>
+      <p><button id="btn-open-2">フォルダを開く</button></p>
+      <table class="keys">
+        <tr><td>⌘P</td><td>ファイルを開く（⌘Enterで右側に開く）</td></tr>
+        <tr><td>⌘T</td><td>シンボルを検索</td></tr>
+        <tr><td>⌘クリック / F12</td><td>定義へジャンプ（⌘⌥クリックで右側に開く）</td></tr>
+        <tr><td>⌘[ / ⌘]</td><td>戻る / 進む</td></tr>
+        <tr><td>⌘W / ⌘⇧T</td><td>タブを閉じる / 閉じたタブを開き直す</td></tr>
+        <tr><td>⌘⇧[ / ⌘⇧]</td><td>前 / 次のタブ</td></tr>
+        <tr><td>⌘\</td><td>右に分割</td></tr>
+        <tr><td>⌘1〜⌘4</td><td>分割した領域を移動</td></tr>
+        <tr><td>⌘F / ⌘L</td><td>ファイル内検索 / 行へ移動</td></tr>
+        <tr><td>⌘⇧V</td><td>コード / プレビュー切替</td></tr>
+      </table>
     </section>
+    <section id="panes" hidden></section>
   </div>
 
   <div id="findbar" hidden>
