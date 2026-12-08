@@ -186,9 +186,9 @@ class Pane {
       this.showPane('image');
       return;
     }
-    // Markdownはスクリプトを動かさない。HTMLは動かすが、アプリ本体とは別オリジンに隔離する。
+    // どちらもアプリ本体とは別オリジンに隔離する。Markdownで動くのは、CSPで許可した同梱のmermaidだけ。
     // allow-same-origin は付けない（付けるとプレビュー中のページがフォルダ内の任意のファイルを読めてしまう）
-    this.preview.setAttribute('sandbox', kind === 'html' ? 'allow-scripts allow-forms allow-modals' : '');
+    this.preview.setAttribute('sandbox', kind === 'html' ? 'allow-scripts allow-forms allow-modals' : 'allow-scripts');
     this.preview.src = src;
     this.showPane('preview');
   }

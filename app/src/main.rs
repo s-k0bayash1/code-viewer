@@ -375,6 +375,9 @@ fn main() {
                 responder.respond(preview::respond(ws.as_deref(), &request));
             });
         })
+        .register_asynchronous_uri_scheme_protocol("cvasset", |_ctx, request, responder| {
+            std::thread::spawn(move || responder.respond(preview::respond_asset(&request)));
+        })
         .invoke_handler(tauri::generate_handler![
             initial_path,
             pick_folder,

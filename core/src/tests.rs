@@ -38,7 +38,9 @@ fn plain_text_is_escaped() {
 
 #[test]
 fn markdown_renders_code_blocks() {
-    let html = render_markdown("# T\n\n```rust\nfn f() {}\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n");
+    let r = render_markdown("# T\n\n```rust\nfn f() {}\n```\n\n| a | b |\n|---|---|\n| 1 | 2 |\n");
+    assert!(!r.has_mermaid);
+    let html = r.html;
     assert!(html.contains("<h1>T</h1>"));
     assert!(html.contains("language-rust"));
     assert!(html.contains("t-keyword"));
@@ -81,4 +83,12 @@ fn index_finds_definitions_across_languages() {
     assert_eq!(idx.search_files("utilrs", 5)[0], "src/sub/util.rs");
 
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn markdown_keeps_mermaid_source() {
+    let r = render_markdown("```mermaid\ngraph TD\n  A-->B[\"<b>x</b>\"]\n```\n");
+    assert!(r.has_mermaid);
+    assert!(r.html.contains("<pre class=\"mermaid\">graph TD\n  A--&gt;B[&quot;&lt;b&gt;x&lt;/b&gt;&quot;]</pre>"), "{}", r.html);
+    assert!(!r.html.contains("t-"), "mermaidはハイライトしない: {}", r.html);
 }

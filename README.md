@@ -4,7 +4,7 @@ macOS向けの軽量なソースコードビューアです。
 
 - tree-sitterによるシンタックスハイライト
 - ⌘クリックで定義へジャンプ（フォルダ全体の定義を索引化）
-- Markdown・HTMLのプレビュー、画像の表示
+- Markdown・HTMLのプレビュー（Markdown内のmermaidは図として表示）、画像の表示
 - ファイル名検索（⌘P）、シンボル検索（⌘T）、ファイル内検索（⌘F）
 - タブと、左右に最大4つまでの分割表示
 
@@ -45,7 +45,7 @@ macOS向けの軽量なソースコードビューアです。
 |---|---|---|
 | Rust, JavaScript/JSX, TypeScript/TSX, Python, Go, Java, C, C++, Ruby | ○ | ○ |
 | Bash, JSON, YAML, TOML, CSS, HTML | ○ | － |
-| Markdown | プレビュー | － |
+| Markdown | プレビュー（mermaid対応） | － |
 
 言語の追加は [core/src/lang.rs](core/src/lang.rs) の表に1件足し、対応するtree-sitterの文法crateを `core/Cargo.toml` に加えます。
 
@@ -77,15 +77,23 @@ scripts/bundle.sh
 
 `scripts/bundle.sh` は `/Applications` へのコピーまではしません。
 
+### 同梱しているmermaid
+
+Markdownプレビューの図は、アプリに同梱した [mermaid](https://github.com/mermaid-js/mermaid)（MITライセンス）で描画します。ネットワークには接続しません。版は `app/assets/mermaid.VERSION` に記録しています。更新するときは次を実行します（npmが必要です）。
+
+```sh
+scripts/update_mermaid.sh <バージョン>
+```
+
 ## 構成
 
 ```
 core/     ハイライト・定義索引・Markdown変換（GUIに依存しないライブラリ）
-app/      Tauri 2 のアプリ本体（コマンド、プレビュー用 cvfile:// プロトコル）
+app/      Tauri 2 のアプリ本体（コマンド、プレビュー用 cvfile:// と同梱ファイル用 cvasset:// のプロトコル）
 ui/       画面（素のHTML/CSS/JS。ビルド工程なし）
-scripts/  .app の作成、アイコン生成
+scripts/  .app の作成、アイコン生成、mermaidの更新
 ```
 
 画面はmacOS標準のWebKit（WKWebView）で描画するため、Chromiumを同梱せずアプリは小さく保てます。
 
-プレビューはsandbox付きiframeで表示し、アプリ本体とは別のオリジンとして扱います。MarkdownプレビューではHTML内のスクリプトを実行しません。HTMLプレビューではスクリプトを実行しますが、アプリの機能（ファイル読み込みなど）は呼べず、`fetch` でフォルダ内のファイルを読むこともできません。画像・CSS・通常の `<script src>` は読み込めます。ES modules（`type="module"`）や `localStorage` を使うページは、プレビューでは正しく動かないことがあります。
+プレビューはsandbox付きiframeで表示し、アプリ本体とは別のオリジンとして扱います。Markdownプレビューで実行するのは同梱のmermaidだけで、Markdownに書かれたスクリプトやイベント属性（`onerror` など）はCSPで止めます。HTMLプレビューではスクリプトを実行しますが、アプリの機能（ファイル読み込みなど）は呼べず、`fetch` でフォルダ内のファイルを読むこともできません。画像・CSS・通常の `<script src>` は読み込めます。ES modules（`type="module"`）や `localStorage` を使うページは、プレビューでは正しく動かないことがあります。

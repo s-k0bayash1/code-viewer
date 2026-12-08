@@ -57,3 +57,5 @@ html, body { margin: 0; background: var(--md-bg); color: var(--md-fg); }
 .markdown-body hr { border: 0; border-top: 1px solid var(--md-border); margin: 24px 0; }
 .markdown-body ul.contains-task-list, .markdown-body li.task-list-item { list-style: none; }
 .markdown-body li.task-list-item input { margin: 0 .4em 0 -1.4em; }
+.markdown-body pre.mermaid { background: none; padding: 8px 0; text-align: center; overflow: auto; }
+.markdown-body pre.mermaid:not([data-processed]) { color: var(--md-muted); text-align: left; }

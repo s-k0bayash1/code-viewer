@@ -342,6 +342,7 @@ name = "code-viewer"
 version = "0.1.0"
 dependencies = [
  "cv-core",
+ "flate2",
  "percent-encoding",
  "serde",
  "tauri",

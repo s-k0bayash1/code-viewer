@@ -11,6 +11,7 @@ rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp target/release/code-viewer "$APP/Contents/MacOS/code-viewer"
 cp app/icons/icon.icns "$APP/Contents/Resources/icon.icns"
+cp app/assets/mermaid.LICENSE "$APP/Contents/Resources/mermaid.LICENSE"
 
 cat > "$APP/Contents/Info.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
