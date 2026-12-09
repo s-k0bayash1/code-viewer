@@ -369,6 +369,18 @@ fn if_let_with_same_name() {
 }
 
 #[test]
+fn deeply_nested_pattern_does_not_overflow() {
+    // 入れ子の深いパターンでもスタックがあふれない（テストのスレッドはスタックが小さい）
+    let depth = 50_000;
+    let s = format!("const {}x{} = v;\nx;\n", "[".repeat(depth), "]".repeat(depth));
+    let col = 6 + depth as u32;
+    let r = lookup(None, "a.js", Some(&s), "x", Some((1, 0)));
+    assert_eq!((r.items[0].line, r.items[0].col), (0, col), "深い位置の定義へ解決する");
+    let r = lookup(None, "a.js", Some(&s), "x", Some((0, col)));
+    assert!(r.at_definition, "深い位置の定義そのもの");
+}
+
+#[test]
 fn stale_position_is_ignored() {
     let s = "fn f(a: i32) { a }\n";
     // 位置の単語が一致しなければ解析しない

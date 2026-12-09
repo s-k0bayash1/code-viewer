@@ -483,10 +483,11 @@ pub fn analyze(from: &str, src: &str, line: u32, col: u32, word: &str) -> Option
     }
 
     let kind = node.kind();
-    let member = member_of(spec, node);
+    let anc = ancestors(root, node);
+    let member = member_of(spec, node, &anc);
     let is_ref = member.is_none()
         && (spec.ref_kinds.contains(&kind) || spec.binding_kinds.contains(&kind))
-        && !in_not_ref(spec, node);
+        && !in_not_ref(spec, node, &anc);
 
     if is_ref {
         match defs.iter().find(|d| d.node.id() == node.id()) {
@@ -652,46 +653,64 @@ fn mod_path(spec: &Spec, source: &str, relsource: bool, from_dir: &[&str]) -> Mo
 
 /// パターンの中から束縛される名前のノードを集める
 fn bindings<'t>(spec: &Spec, node: Node<'t>, bytes: &[u8]) -> Vec<Node<'t>> {
+    // 深く入れ子になったパターンでスタックがあふれないよう、再帰せずに明示的なスタックでたどる
     let mut out = Vec::new();
-    collect_bindings(spec, node, bytes, &mut out);
+    let mut stack = vec![node];
+    while let Some(node) = stack.pop() {
+        if spec.binding_kinds.contains(&node.kind()) {
+            let capitalized = bytes.get(node.start_byte()).is_some_and(|b| b.is_ascii_uppercase());
+            if !(spec.skip_capitalized && capitalized) {
+                out.push(node);
+            }
+            continue;
+        }
+        if spec.skip_kinds.contains(&node.kind()) {
+            continue;
+        }
+        let mut children = Vec::new();
+        let mut cursor = node.walk();
+        if cursor.goto_first_child() {
+            loop {
+                let child = cursor.node();
+                let field = cursor.field_name().unwrap_or("");
+                let skipped = spec
+                    .skip_fields
+                    .iter()
+                    .any(|&(p, f)| f == field && (p == "*" || p == node.kind()));
+                if child.is_named() && !skipped {
+                    children.push(child);
+                }
+                if !cursor.goto_next_sibling() {
+                    break;
+                }
+            }
+        }
+        // ソース上の順に取り出せるよう、逆順に積む
+        stack.extend(children.into_iter().rev());
+    }
     out
 }
 
-fn collect_bindings<'t>(spec: &Spec, node: Node<'t>, bytes: &[u8], out: &mut Vec<Node<'t>>) {
-    if spec.binding_kinds.contains(&node.kind()) {
-        let capitalized = bytes.get(node.start_byte()).is_some_and(|b| b.is_ascii_uppercase());
-        if !(spec.skip_capitalized && capitalized) {
-            out.push(node);
-        }
-        return;
-    }
-    if spec.skip_kinds.contains(&node.kind()) {
-        return;
-    }
-    let mut cursor = node.walk();
-    if !cursor.goto_first_child() {
-        return;
-    }
-    loop {
-        let child = cursor.node();
-        let field = cursor.field_name().unwrap_or("");
-        let skipped = spec
-            .skip_fields
-            .iter()
-            .any(|&(p, f)| f == field && (p == "*" || p == node.kind()));
-        if child.is_named() && !skipped {
-            collect_bindings(spec, child, bytes, out);
-        }
-        if !cursor.goto_next_sibling() {
-            break;
+/// `node` の祖先を、親から順にルートまで並べる。
+/// `Node::parent` は呼ぶたびにルートからたどり直すので、深い入れ子で何度も呼ぶと
+/// 深さの2乗の時間がかかる。ここでルートから一度だけたどる。
+fn ancestors<'t>(root: Node<'t>, node: Node<'t>) -> Vec<Node<'t>> {
+    let mut path = Vec::new();
+    let mut cur = root;
+    while cur.id() != node.id() {
+        path.push(cur);
+        match cur.child_with_descendant(node) {
+            Some(c) if c.id() != cur.id() => cur = c,
+            _ => break,
         }
     }
+    path.reverse();
+    path
 }
 
 /// ノードが親の中でどのフィールドにあるか
-fn field_in_parent<'t>(node: Node<'t>) -> Option<&'t str> {
+fn field_in<'t>(parent: Node<'t>, node: Node<'t>) -> Option<&'t str> {
     // Node::field_name_for_child は名前のない子の数え方がずれることがあるので、カーソルで探す
-    let parent = node.parent()?;
     let mut cursor = parent.walk();
     if !cursor.goto_first_child() {
         return None;
@@ -708,40 +727,31 @@ fn field_in_parent<'t>(node: Node<'t>) -> Option<&'t str> {
 
 /// メンバー参照のメンバー側（`a.b` の `b`）なら `Some`。中身は修飾側のノードとパス形式か。
 /// 修飾のないメソッド呼び出し（Javaの `foo()`）のように修飾側がなければ `Some(None)`。
-fn member_of<'t>(spec: &Spec, node: Node<'t>) -> Option<Option<(Node<'t>, bool)>> {
-    let parent = node.parent()?;
-    let field = field_in_parent(node)?;
+/// `anc` は `node` の祖先（親から順）。
+fn member_of<'t>(spec: &Spec, node: Node<'t>, anc: &[Node<'t>]) -> Option<Option<(Node<'t>, bool)>> {
+    let parent = *anc.first()?;
+    let field = field_in(parent, node)?;
     spec.members
         .iter()
         .find(|&&(kind, member, _, _)| parent.kind() == kind && field == member)
         .map(|&(_, _, object, path_like)| parent.child_by_field_name(object).map(|q| (q, path_like)))
 }
 
-fn in_not_ref(spec: &Spec, node: Node) -> bool {
+fn in_not_ref(spec: &Spec, node: Node, anc: &[Node]) -> bool {
     let mut cur = node;
-    let mut field = field_in_parent(cur);
-    while let Some(p) = cur.parent() {
-        if !spec.transparent.contains(&p.kind()) {
-            break;
-        }
-        cur = p;
-        field = field_in_parent(cur);
+    let mut i = 0;
+    while i < anc.len() && spec.transparent.contains(&anc[i].kind()) {
+        cur = anc[i];
+        i += 1;
     }
-    let Some(parent) = cur.parent() else {
+    let Some(&parent) = anc.get(i) else {
         return false;
     };
-    let field = field.unwrap_or("");
+    let field = field_in(parent, cur).unwrap_or("");
     spec.not_ref.iter().any(|&(kind, f)| {
         if f.is_empty() {
             // 親の種類だけで判定する（祖先にあれば該当）
-            let mut a = Some(parent);
-            while let Some(n) = a {
-                if n.kind() == kind {
-                    return true;
-                }
-                a = n.parent();
-            }
-            false
+            anc[i..].iter().any(|n| n.kind() == kind)
         } else {
             parent.kind() == kind && field == f
         }
@@ -752,36 +762,27 @@ fn is_scope(scopes: &HashSet<usize>, root: Node, n: Node) -> bool {
     n.id() == root.id() || scopes.contains(&n.id())
 }
 
-/// 定義が属するスコープ
-fn scope_of<'t>(scopes: &HashSet<usize>, root: Node<'t>, def: &LocalDef<'t>) -> Node<'t> {
-    let mut cur = def.node.parent();
-    let mut first = true;
-    while let Some(n) = cur {
-        if is_scope(scopes, root, n) {
-            // 関数名などは、その関数自身ではなく外側のスコープに属する
-            let own = first && def.outer && Some(n.id()) == def.node.parent().map(|p| p.id());
-            if !own {
-                return n;
-            }
+/// 定義が属するスコープ。`anc` は定義のノードの祖先（親から順）。
+fn scope_of<'t>(scopes: &HashSet<usize>, root: Node<'t>, def: &LocalDef<'t>, anc: &[Node<'t>]) -> Node<'t> {
+    for (i, &n) in anc.iter().enumerate() {
+        // 関数名などは、その関数自身ではなく外側のスコープに属する
+        if is_scope(scopes, root, n) && !(i == 0 && def.outer) {
+            return n;
         }
-        first = false;
-        cur = n.parent();
     }
     root
 }
 
-/// 定義が見え始める位置
-fn visible_from(spec: &Spec, scope: Node, def: Node) -> usize {
-    let mut cur = def.parent();
+/// 定義が見え始める位置。`anc` は定義のノードの祖先（親から順）。
+fn visible_from(spec: &Spec, scope: Node, def: Node, anc: &[Node]) -> usize {
     let mut from = def.start_byte();
-    while let Some(n) = cur {
+    for n in anc {
         if n.id() == scope.id() {
             break;
         }
         if spec.after_end.contains(&n.kind()) {
             from = n.end_byte();
         }
-        cur = n.parent();
     }
     from
 }
@@ -799,8 +800,7 @@ fn resolve_local<'t>(
     // 参照から見えるスコープを内側から順に並べる
     let mut chain: Vec<Node> = Vec::new();
     let mut passed_function = false;
-    let mut cur = node.parent();
-    while let Some(n) = cur {
+    for n in ancestors(root, node) {
         if is_scope(scopes, root, n) {
             let is_class = spec.class_scopes.contains(&n.kind());
             if !(is_class && passed_function) {
@@ -813,7 +813,6 @@ fn resolve_local<'t>(
                 break;
             }
         }
-        cur = n.parent();
     }
     if chain.last().map(|n| n.id()) != Some(root.id()) && !chain.iter().any(|n| spec.barrier_scopes.contains(&n.kind())) {
         chain.push(root);
@@ -824,8 +823,9 @@ fn resolve_local<'t>(
         if d.node.utf8_text(bytes).ok() != Some(name) {
             continue;
         }
-        let scope = scope_of(scopes, root, d);
-        let from = visible_from(spec, scope, d.node);
+        let anc = ancestors(root, d.node);
+        let scope = scope_of(scopes, root, d, &anc);
+        let from = visible_from(spec, scope, d.node, &anc);
         by_scope.entry(scope.id()).or_default().push((from, d.node));
     }
 
