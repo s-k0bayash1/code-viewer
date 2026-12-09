@@ -53,6 +53,24 @@ macOS向けの軽量なソースコードビューアです。
 
 フォルダを開くと、バックグラウンドで全ファイルをtree-sitterで解析し、関数・クラス・型・メソッドなどの定義を名前で索引化します（`.gitignore` 対象と1MBを超えるファイルは除外）。⌘クリックした単語と同じ名前の定義を探し、同じファイル、同じ言語で近いディレクトリ、の順に候補を並べます。候補が複数あれば一覧から選びます。
 
+```mermaid
+sequenceDiagram
+  actor U as ユーザー
+  participant UI as 画面（ui/app.js）
+  participant A as find_definition（app）
+  participant I as 定義索引（core）
+  U->>UI: 単語を⌘クリック
+  UI->>A: 単語と、いま開いているファイル
+  A->>I: 同じ名前の定義を探す
+  I-->>A: 候補を近い順に並べて返す
+  A-->>UI: 候補
+  alt 候補が1つに絞れた
+    UI->>UI: その行を開く
+  else 候補が複数
+    UI->>U: 一覧を出して選んでもらう
+  end
+```
+
 型や import を解決する意味解析ではないため、次の制約があります。
 
 - 同名の定義が複数あると候補が複数出る
@@ -92,6 +110,36 @@ core/     ハイライト・定義索引・Markdown変換（GUIに依存しな�
 app/      Tauri 2 のアプリ本体（コマンド、プレビュー用 cvfile:// と同梱ファイル用 cvasset:// のプロトコル）
 ui/       画面（素のHTML/CSS/JS。ビルド工程なし）
 scripts/  .app の作成、アイコン生成、mermaidの更新
+```
+
+```mermaid
+flowchart LR
+  subgraph ui_layer["ui/（WKWebView）"]
+    screen["画面<br>app.js"]
+    frame["プレビュー<br>sandbox付きiframe"]
+  end
+  subgraph app_layer["app/（Tauri 2）"]
+    cmd["コマンド<br>read_file・find_definition など"]
+    cvfile["cvfile://<br>フォルダ内のファイル"]
+    cvasset["cvasset://<br>同梱のmermaid"]
+  end
+  subgraph core_layer["core/"]
+    hl["ハイライト<br>tree-sitter-highlight"]
+    idx["定義索引<br>tree-sitter-tags"]
+    md["Markdown変換<br>pulldown-cmark"]
+  end
+  folder[("開いたフォルダ")]
+
+  screen -->|IPC| cmd
+  frame --> cvfile
+  frame --> cvasset
+  cmd --> hl
+  cmd --> idx
+  cvfile --> md
+  md --> hl
+  cmd --> folder
+  idx --> folder
+  cvfile --> folder
 ```
 
 画面はmacOS標準のWebKit（WKWebView）で描画するため、Chromiumを同梱せずアプリは小さく保てます。
