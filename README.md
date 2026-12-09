@@ -47,35 +47,67 @@ macOS向けの軽量なソースコードビューアです。
 | Bash, JSON, YAML, TOML, CSS, HTML | ○ | － |
 | Markdown | プレビュー（mermaid対応） | － |
 
-言語の追加は [core/src/lang.rs](core/src/lang.rs) の表に1件足し、対応するtree-sitterの文法crateを `core/Cargo.toml` に加えます。
+言語の追加は [core/src/lang.rs](core/src/lang.rs) の表に1件足し、対応するtree-sitterの文法crateを `core/Cargo.toml` に加えます。ローカル変数やimportの解決も対応させるときは、[core/queries/](core/queries/) にクエリを、[core/src/resolve.rs](core/src/resolve.rs) に規則を足します。
 
 ## 定義ジャンプの仕組みと限界
 
-フォルダを開くと、バックグラウンドで全ファイルをtree-sitterで解析し、関数・クラス・型・メソッドなどの定義を名前で索引化します（`.gitignore` 対象と1MBを超えるファイルは除外）。⌘クリックした単語と同じ名前の定義を探し、同じファイル、同じ言語で近いディレクトリ、の順に候補を並べます。候補が複数あれば一覧から選びます。
+定義ジャンプは2段階で探します。
+
+1. **クリックしたファイルの中で解決する**: ⌘クリックしたファイルだけをその場でtree-sitterで解析し、スコープをたどって引数・ローカル変数・ファイル直下の変数の定義を探します。見つかればそこへ移動します。
+2. **フォルダ全体の索引から探す**: ファイル内で決まらなければ、フォルダを開いたときにバックグラウンドで作った索引（関数・クラス・型・メソッドなどの定義を名前で引けるもの。`.gitignore` 対象と1MBを超えるファイルは除外）から同じ名前の定義を探します。
+
+2の候補は次の順に並べます。1件に絞れればそのまま移動し、絞れなければ一覧から選びます。
+
+1. その名前のimport元に当たるファイル（`import {open} from './lib/file'` の `open`、`util.Do()` の `util` など）
+2. 同じファイル
+3. クリックしたファイルがimportしているファイル（`#include` や `require` を含む）
+4. 同じ言語で、ディレクトリが近いもの
+5. 他の言語
+
+`import {a as b}` のように別名で取り込んだ名前は、元の名前で探します。
 
 ```mermaid
 sequenceDiagram
   actor U as ユーザー
   participant UI as 画面（ui/app.js）
   participant A as find_definition（app）
+  participant R as ファイル内の解決（core）
   participant I as 定義索引（core）
   U->>UI: 単語を⌘クリック
-  UI->>A: 単語と、いま開いているファイル
-  A->>I: 同じ名前の定義を探す
-  I-->>A: 候補を近い順に並べて返す
-  A-->>UI: 候補
-  alt 候補が1つに絞れた
+  UI->>A: 単語と、その位置（ファイル・行・列）
+  A->>R: クリックしたファイルを解析する
+  alt 引数やローカル変数だった
+    R-->>A: ファイル内の定義
+  else ファイル内では決まらない
+    R-->>A: import元などの手がかり
+    A->>I: 同じ名前の定義を探す
+    I-->>A: 手がかりに当たるものを先頭にした候補
+  end
+  A-->>UI: 候補と、1件に絞れたか
+  alt 1件に絞れた
     UI->>UI: その行を開く
   else 候補が複数
     UI->>U: 一覧を出して選んでもらう
   end
 ```
 
-型や import を解決する意味解析ではないため、次の制約があります。
+ファイル内の解決とimportの手がかりは、言語ごとに次の範囲に対応しています。
 
-- 同名の定義が複数あると候補が複数出る
-- ローカル変数や引数の定義には飛べない
+| 言語 | ファイル内で解決するもの | importの手がかり |
+|---|---|---|
+| Rust | 引数、`let`、クロージャ、`for`、`if let`、`match` のパターン | `use`（`as` の別名、`{a, b}` の一覧を含む）、`crate::a::f` のようなパス |
+| JavaScript/TypeScript | 引数、`const`・`let`・`var`、分割代入、`for`、`catch`、関数宣言 | `import`（別名・名前空間を含む）、`require` |
+| Python | 引数、代入、`for`、`with ... as`、`except ... as`、内包表記、関数・クラス定義 | `import`、`from ... import`（相対importを含む） |
+| Go | 引数・レシーバー、`:=`、`var`・`const`、`range` | `import`（別名を含む） |
+| Java | 引数、ローカル変数、フィールド、拡張for、ラムダ、`catch`、try-with-resources | `import` |
+| C / C++ | 引数、ローカル変数、ファイル直下の変数、範囲for（C++）、ラムダ（C++） | `#include "..."` |
+| Ruby | 引数、ブロック引数、代入、`for`、`rescue => e` | `require`、`require_relative` |
+
+型や import を厳密に解決する意味解析ではないため、次の制約があります。
+
+- `obj.method()` のメソッドは、`obj` の型が分からないため同名の候補がすべて出る（importの手がかりがあればその候補が先頭）
 - 外部ライブラリ（開いたフォルダの外）の定義には飛べない
+- tsconfigのpathsのような別名の設定は読まないので、`@/components/x` などは末尾のパスが一致するファイルを手がかりにする
 
 また、`.gitignore` の対象（`node_modules` や `target` など）はファイルツリーと⌘Pにも表示しません。
 
@@ -106,7 +138,7 @@ scripts/update_mermaid.sh <バージョン>
 ## 構成
 
 ```
-core/     ハイライト・定義索引・Markdown変換（GUIに依存しないライブラリ）
+core/     ハイライト・定義索引・ファイル内の解決・Markdown変換（GUIに依存しないライブラリ）
 app/      Tauri 2 のアプリ本体（コマンド、プレビュー用 cvfile:// と同梱ファイル用 cvasset:// のプロトコル）
 ui/       画面（素のHTML/CSS/JS。ビルド工程なし）
 scripts/  .app の作成、アイコン生成、mermaidの更新
@@ -126,6 +158,7 @@ flowchart LR
   subgraph core_layer["core/"]
     hl["ハイライト<br>tree-sitter-highlight"]
     idx["定義索引<br>tree-sitter-tags"]
+    res["ファイル内の解決<br>core/queries のクエリ"]
     md["Markdown変換<br>pulldown-cmark"]
   end
   folder[("開いたフォルダ")]
@@ -135,6 +168,7 @@ flowchart LR
   frame --> cvasset
   cmd --> hl
   cmd --> idx
+  cmd --> res
   cvfile --> md
   md --> hl
   cmd --> folder

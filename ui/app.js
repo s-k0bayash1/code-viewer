@@ -822,34 +822,41 @@ function wordFromSelection() {
   if (!pane) return null;
   const line = (node.nodeType === 3 ? node.parentElement : node).closest('.L');
   if (!line) return null;
-  const text = sel.toString().trim();
-  if (text && !/\s/.test(text)) return { word: text, line: lineIndexOf(line), pane };
+  const raw = sel.toString();
+  const text = raw.trim();
+  if (text && !/\s/.test(text)) {
+    const r = sel.getRangeAt(0);
+    const startLine = (r.startContainer.nodeType === 3 ? r.startContainer.parentElement : r.startContainer).closest('.L');
+    // 選択範囲の先頭が同じ行にあるときだけ列が分かる
+    const start =
+      startLine === line ? offsetInLine(line, r.startContainer, r.startOffset) + (raw.length - raw.trimStart().length) : undefined;
+    return { word: text, start, line: lineIndexOf(line), pane };
+  }
   const w = wordAt(line.textContent, offsetInLine(line, node, sel.anchorOffset));
   return w && { ...w, line: lineIndexOf(line), pane };
 }
 
 async function gotoDefinition(target, toSide = false) {
   if (!target || !target.pane || !target.pane.tab) return;
-  const { word, line, pane } = target;
+  const { word, line, start, pane } = target;
   const from = pane.tab.rel;
-  const res = await invoke('find_definition', { name: word, from });
+  // 位置が分かれば、ファイル内のローカル変数やimportを手がかりに絞り込む（判断はバックエンド）
+  const col = Number.isInteger(start) ? start : null;
+  const res = await invoke('find_definition', { name: word, from, line: col === null ? null : line, col });
   if (!res.ready) {
     toast('索引を作成中です。少し待ってから再度お試しください');
     return;
   }
-  // クリックした位置そのものが定義なら候補から外す
-  const items = res.items.filter((d) => !(d.path === from && d.line === line));
+  const items = res.items;
   if (!items.length) {
-    toast(res.items.length ? `ここが「${word}」の定義です` : `「${word}」の定義が見つかりません`);
+    toast(res.at_definition ? `ここが「${word}」の定義です` : `「${word}」の定義が見つかりません`);
     return;
   }
   const jump = (d, side) => {
     const opts = { line: d.line, col: d.col, len: d.name.length };
     return side || toSide ? openToSide(d.path, opts) : openIn(pane, d.path, opts);
   };
-  const sameFile = items.filter((d) => d.path === from);
-  if (items.length === 1) return jump(items[0]);
-  if (sameFile.length === 1) return jump(sameFile[0]);
+  if (res.jump) return jump(items[0]);
   openPalette({
     placeholder: `「${word}」の定義 ${items.length} 件（⌘Enterで右側に開く）`,
     items,

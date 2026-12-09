@@ -525,6 +525,7 @@ dependencies = [
  "ignore",
  "pulldown-cmark",
  "serde",
+ "streaming-iterator",
  "tree-sitter",
  "tree-sitter-bash",
  "tree-sitter-c",

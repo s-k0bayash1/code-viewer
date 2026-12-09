@@ -263,6 +263,10 @@ impl LangDef {
         LANGS.iter().position(|l| std::ptr::eq(l, self)).unwrap()
     }
 
+    pub fn language(&self) -> Language {
+        (self.language)()
+    }
+
     pub fn has_tags(&self) -> bool {
         !self.tags.is_empty()
     }

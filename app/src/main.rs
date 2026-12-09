@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::Instant;
 
 use cv_core::index::{extract_defs, walker, TagsContext};
+use cv_core::resolve::{lookup, DefLookup, MAX_RESOLVE_BYTES};
 use cv_core::{highlight_lines, lang_for_path, Def, Index};
 use serde::Serialize;
 use tauri::menu::{Menu, MenuBuilder, MenuItemBuilder, SubmenuBuilder};
@@ -248,24 +249,25 @@ struct Lookup<T> {
     items: Vec<T>,
 }
 
+/// `line` と `col`（UTF-16）はクリックした単語の位置。分かれば、そのファイルを解析して
+/// ローカル変数やimportを手がかりに候補を絞る。
 #[tauri::command]
 async fn find_definition(
     state: State<'_, AppState>,
     name: String,
     from: String,
-) -> CmdResult<Lookup<Def>> {
+    line: Option<u32>,
+    col: Option<u32>,
+) -> CmdResult<DefLookup> {
     let ws = current(&state)?;
+    let pos = line.zip(col);
+    let src = pos.and_then(|_| {
+        let path = ws.resolve(&from)?;
+        let small = std::fs::metadata(&path).ok()?.len() <= MAX_RESOLVE_BYTES as u64;
+        small.then(|| std::fs::read_to_string(&path).ok()).flatten()
+    });
     let guard = ws.index.read().unwrap();
-    Ok(match guard.as_ref() {
-        Some(index) => Lookup {
-            ready: true,
-            items: index.find(&name, &from),
-        },
-        None => Lookup {
-            ready: false,
-            items: Vec::new(),
-        },
-    })
+    Ok(lookup(guard.as_ref(), &from, src.as_deref(), &name, pos))
 }
 
 #[tauri::command]

@@ -12,6 +12,7 @@ use serde::Serialize;
 pub use tree_sitter_tags::TagsContext;
 
 use crate::lang::lang_for_path;
+use crate::resolve::{ModPath, Tier};
 
 /// 索引に含めるファイルの上限サイズ。生成コードや圧縮済みJSを避ける。
 const MAX_INDEX_BYTES: u64 = 1024 * 1024;
@@ -152,26 +153,36 @@ impl Index {
 
     /// 名前に一致する定義を、呼び出し元ファイルに近い順で返す
     pub fn find(&self, name: &str, from: &str) -> Vec<Def> {
+        self.find_ranked(name, from, None, &[]).into_iter().map(|(_, d)| d).collect()
+    }
+
+    /// 名前に一致する定義を順位の区分つきで返す。
+    /// import元に当たるもの > 同じファイル > importしているファイル > 同じ言語（ディレクトリが近い順） > 他の言語
+    pub fn find_ranked(&self, name: &str, from: &str, hint: Option<&ModPath>, imports: &[ModPath]) -> Vec<(Tier, Def)> {
         let Some(list) = self.defs.get(name) else {
             return Vec::new();
         };
         let from_dir = from.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
         let from_lang = lang_for_path(Path::new(from)).map(|l| l.id);
-        let score = |d: &Def| -> u32 {
+        let rank = |d: &Def| -> (Tier, u32) {
             let dir = d.path.rsplit_once('/').map(|(d, _)| d).unwrap_or("");
             let lang = lang_for_path(Path::new(&d.path)).map(|l| l.id);
-            // 同じファイル > 同じ言語（ディレクトリが近い順） > 他の言語
-            if d.path == from {
-                0
+            let dist = common_prefix_penalty(dir, from_dir);
+            if hint.is_some_and(|h| h.matches(&d.path)) {
+                (Tier::Hint, dist)
+            } else if d.path == from {
+                (Tier::SameFile, 0)
+            } else if lang == from_lang && imports.iter().any(|m| m.matches(&d.path)) {
+                (Tier::Imported, dist)
             } else if lang == from_lang {
-                1 + common_prefix_penalty(dir, from_dir)
+                (Tier::SameLang, dist)
             } else {
-                1000 + common_prefix_penalty(dir, from_dir)
+                (Tier::OtherLang, dist)
             }
         };
-        let mut out: Vec<Def> = list.clone();
-        out.sort_by_key(|d| (score(d), d.path.clone(), d.line));
-        out
+        let mut out: Vec<((Tier, u32), Def)> = list.iter().map(|d| (rank(d), d.clone())).collect();
+        out.sort_by(|a, b| (a.0, &a.1.path, a.1.line).cmp(&(b.0, &b.1.path, b.1.line)));
+        out.into_iter().map(|((t, _), d)| (t, d)).collect()
     }
 
     /// シンボル名の部分一致検索（大文字小文字を区別しない）
