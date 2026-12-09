@@ -1,0 +1,8 @@
+{
+  "name": "playground",
+  "version": 1,
+  "features": ["highlight", "jump", "preview"],
+  "limits": { "maxFileBytes": 1048576, "escape": "\"quoted\"\n" },
+  "enabled": true,
+  "parent": null
+}

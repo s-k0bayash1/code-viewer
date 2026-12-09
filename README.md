@@ -127,6 +127,14 @@ scripts/bundle.sh
 
 `scripts/bundle.sh` は `/Applications` へのコピーまではしません。
 
+### 動作確認
+
+[playground/](playground/) に、定義ジャンプ・ハイライト・プレビューを確かめるためのサンプルと手順があります。
+
+```sh
+cargo run -p code-viewer -- playground
+```
+
 ### 同梱しているmermaid
 
 Markdownプレビューの図は、アプリに同梱した [mermaid](https://github.com/mermaid-js/mermaid)（MITライセンス）で描画します。ネットワークには接続しません。版は `app/assets/mermaid.VERSION` に記録しています。更新するときは次を実行します（npmが必要です）。
@@ -142,6 +150,7 @@ core/     ハイライト・定義索引・ファイル内の解決・Markdown�
 app/      Tauri 2 のアプリ本体（コマンド、プレビュー用 cvfile:// と同梱ファイル用 cvasset:// のプロトコル）
 ui/       画面（素のHTML/CSS/JS。ビルド工程なし）
 scripts/  .app の作成、アイコン生成、mermaidの更新
+playground/  動作確認用のサンプル（確認手順は playground/README.md）
 ```
 
 ```mermaid

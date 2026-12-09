@@ -1,0 +1,10 @@
+# TOMLのハイライト確認
+[server]
+host = "localhost"
+port = 8080
+tls = false
+
+[[users]]
+name = "alice"
+roles = ["admin", "dev"]
+created = 2026-01-31T09:00:00Z

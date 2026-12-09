@@ -149,7 +149,8 @@ pub static LANGS: &[LangDef] = &[
         highlights: &[tree_sitter_java::HIGHLIGHTS_QUERY],
         injections: "",
         locals: "",
-        tags: &[tree_sitter_java::TAGS_QUERY],
+        // 付属のtagsクエリは record を拾わないので足す
+        tags: &[tree_sitter_java::TAGS_QUERY, "(record_declaration name: (identifier) @name) @definition.class"],
     },
     LangDef {
         id: "c",

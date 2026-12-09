@@ -1,0 +1,16 @@
+/* CSSのハイライト確認 */
+:root {
+  --accent: #1f6feb;
+}
+
+.button:hover > span::after {
+  content: "→";
+  color: var(--accent);
+  margin-left: calc(0.5em + 2px);
+}
+
+@media (prefers-color-scheme: dark) {
+  .button {
+    background: rgb(0 0 0 / 40%);
+  }
+}

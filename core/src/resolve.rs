@@ -348,10 +348,12 @@ impl ModPath {
                 return false;
             }
             if self.exact {
-                form.as_slice() == segs.as_slice()
-            } else {
-                form.ends_with(&segs) || segs.ends_with(form)
+                return form.as_slice() == segs.as_slice();
             }
+            // 末尾から一致する要素の数。Goのモジュールのように、import元の先頭や
+            // フォルダの途中（`go/` など）が食い違っても、末尾2要素以上が一致すれば当たりとする
+            let k = form.iter().rev().zip(segs.iter().rev()).take_while(|(a, b)| a == b).count();
+            k == segs.len() || k == form.len() || k >= 2
         })
     }
 }
@@ -546,12 +548,12 @@ pub fn analyze(from: &str, src: &str, line: u32, col: u32, word: &str) -> Option
 
     // importした名前そのもの
     for imp in &imports {
-        let direct = imp.alias.as_deref() == Some(word)
-            || (imp.alias.is_none() && imp.name.as_deref() == Some(word))
-            || imp.pattern_names.iter().any(|n| n == word);
+        let is_alias = imp.alias.as_deref() == Some(word);
+        // `import {a as b}` の `a`（import文の中の元の名前）も含める
+        let direct = is_alias || imp.name.as_deref() == Some(word) || imp.pattern_names.iter().any(|n| n == word);
         if direct {
-            if let (Some(name), Some(_)) = (&imp.name, &imp.alias) {
-                out.search = Some(name.clone());
+            if is_alias {
+                out.search = imp.name.clone();
             }
             out.hint = Some(mod_path(spec, &imp.source, imp.relative, &from_dir));
             return Some(out);

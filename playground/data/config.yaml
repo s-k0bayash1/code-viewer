@@ -1,0 +1,13 @@
+# YAMLのハイライト確認
+name: playground
+version: 1
+features:
+  - highlight
+  - jump
+limits:
+  max_file_bytes: 1048576
+enabled: true
+anchor: &base
+  retries: 3
+derived:
+  <<: *base

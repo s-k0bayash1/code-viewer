@@ -1,0 +1,40 @@
+:root {
+  color-scheme: light dark;
+  --accent: #1f6feb;
+}
+body {
+  font: 15px/1.6 -apple-system, BlinkMacSystemFont, "Hiragino Sans", sans-serif;
+  max-width: 720px;
+  margin: 24px auto;
+  padding: 0 16px;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+button {
+  font: inherit;
+  padding: 4px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--accent);
+  cursor: pointer;
+}
+table {
+  border-collapse: collapse;
+}
+td,
+th {
+  border: 1px solid #8884;
+  padding: 4px 10px;
+  text-align: left;
+}
+.ok {
+  color: #1a7f37;
+}
+.ng {
+  color: #cf222e;
+  font-weight: bold;
+}

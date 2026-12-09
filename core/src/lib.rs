@@ -14,3 +14,5 @@ pub use resolve::{lookup, DefLookup};
 mod tests;
 #[cfg(test)]
 mod resolve_tests;
+#[cfg(test)]
+mod playground_tests;
