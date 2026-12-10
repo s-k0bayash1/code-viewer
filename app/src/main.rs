@@ -42,7 +42,40 @@ impl Workspace {
 #[derive(Default)]
 pub struct AppState {
     workspace: Mutex<Option<Arc<Workspace>>>,
-    initial_path: Mutex<Option<String>>,
+    initial_path: Mutex<Option<Initial>>,
+}
+
+/// 起動時に開くもの。`line` は0始まり
+#[derive(Serialize, Clone, Debug, PartialEq)]
+struct Initial {
+    path: String,
+    line: Option<u32>,
+}
+
+/// 起動引数を読む。`パス:行` や `パス:行:列`（grepやコンパイラの出力の形、行は1始まり）も受け付ける。
+/// その名前のファイルが実在するときは、`:` を含んでいてもパスとして扱う
+fn parse_target(arg: &str) -> Initial {
+    let whole = || Initial { path: arg.to_string(), line: None };
+    if std::path::Path::new(arg).exists() {
+        return whole();
+    }
+    let num = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    let mut rest = arg;
+    // 末尾の数字を最大2つ（行と列）外す。列は使わない
+    let mut nums = Vec::new();
+    while nums.len() < 2 {
+        match rest.rsplit_once(':') {
+            Some((head, n)) if num(n) && !head.is_empty() => {
+                nums.push(n);
+                rest = head;
+            }
+            _ => break,
+        }
+    }
+    let Some(line) = nums.last().and_then(|n| n.parse::<u32>().ok()) else {
+        return whole();
+    };
+    Initial { path: rest.to_string(), line: Some(line.saturating_sub(1)) }
 }
 
 impl AppState {
@@ -75,7 +108,7 @@ struct IndexStatus {
 }
 
 #[tauri::command]
-fn initial_path(state: State<AppState>) -> Option<String> {
+fn initial_path(state: State<AppState>) -> Option<Initial> {
     state.initial_path.lock().unwrap().take()
 }
 
@@ -357,7 +390,7 @@ fn app_menu<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<Menu<R>> {
 
 fn main() {
     let state = AppState::default();
-    *state.initial_path.lock().unwrap() = std::env::args().nth(1);
+    *state.initial_path.lock().unwrap() = std::env::args().nth(1).map(|a| parse_target(&a));
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
@@ -393,4 +426,27 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("failed to run app");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn target_with_line() {
+        let t = |p: &str, l: Option<u32>| Initial { path: p.into(), line: l };
+        assert_eq!(parse_target("/no/such/a.rs:42"), t("/no/such/a.rs", Some(41)));
+        assert_eq!(parse_target("/no/such/a.rs:42:7"), t("/no/such/a.rs", Some(41)));
+        assert_eq!(parse_target("/no/such/a.rs"), t("/no/such/a.rs", None));
+        assert_eq!(parse_target("/no/such/a.rs:x"), t("/no/such/a.rs:x", None));
+        assert_eq!(parse_target(":3"), t(":3", None));
+        // 実在するファイルは、名前に `:数字` があってもそのまま
+        let dir = std::env::temp_dir().join(format!("cv-target-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let odd = dir.join("b.txt:5");
+        std::fs::write(&odd, "").unwrap();
+        let odd = odd.to_string_lossy().into_owned();
+        assert_eq!(parse_target(&odd), t(&odd, None));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
 }

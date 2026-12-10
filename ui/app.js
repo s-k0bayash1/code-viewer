@@ -547,7 +547,7 @@ async function pickFolder() {
   if (path) await openPath(path);
 }
 
-async function openPath(path) {
+async function openPath(path, line) {
   let res;
   try {
     res = await invoke('open_path', { path });
@@ -574,7 +574,7 @@ async function openPath(path) {
   state.active = null;
   setActivePane(addPane(null));
   await renderDir(els.tree, '', 0);
-  if (res.file) await openIn(state.active, res.file, { push: false, pin: true });
+  if (res.file) await openIn(state.active, res.file, { push: false, pin: true, line: line ?? undefined });
 }
 
 listen('index-status', (e) => {
@@ -1278,5 +1278,5 @@ els.toggle.addEventListener('click', (e) => {
 
 (async () => {
   const initial = await invoke('initial_path');
-  if (initial) await openPath(initial);
+  if (initial) await openPath(initial.path, initial.line);
 })();

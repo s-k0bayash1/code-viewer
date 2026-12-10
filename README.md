@@ -29,6 +29,27 @@ macOS向けの軽量なソースコードビューアです。
 | コード / プレビュー切替 | ⌘⇧V |
 | 再読み込み | ⌘R |
 
+### コマンドラインから開く
+
+`cv` コマンドで、ターミナルからフォルダやファイルを開けます。
+
+```sh
+cv                     # 今いるフォルダ
+cv ~/src/project       # フォルダ
+cv src/main.rs         # ファイル（gitリポジトリの中ならリポジトリごと開く）
+cv src/main.rs:42      # 42行目を表示する。grep -n やコンパイラの出力の「:行:列」もそのまま渡せる
+```
+
+呼ぶたびに新しいウィンドウで開きます。ウィンドウごとに別のアプリとして動くので、Dockにはその数だけアイコンが並びます。
+
+`cv` は `scripts/cv` です。`scripts/bundle.sh` で .app を作ってから、PATHの通ったフォルダにリンクを置きます。
+
+```sh
+ln -s "$PWD/scripts/cv" /usr/local/bin/cv
+```
+
+アプリは `/Applications`、`~/Applications`、このリポジトリの `dist/` の順に探します。ほかの場所に置いた場合は、環境変数 `CODE_VIEWER_APP` に .app のパスを指定してください。
+
 ### タブと分割
 
 - ツリーのクリックや定義ジャンプで開いたファイルは、一時タブ（名前が斜体）になります。次に別のファイルを開くと一時タブは置き換わるので、タブが増えすぎません。ツリーやタブをダブルクリックすると固定タブになります。⌘Pで開いたファイルは最初から固定タブです。
@@ -120,6 +141,7 @@ Rust（1.92以上）とXcode Command Line Toolsが必要です。
 ```sh
 # 開発用に起動
 cargo run -p code-viewer -- ~/path/to/project
+cargo run -p code-viewer -- src/main.rs:42   # 行を指定して開く
 
 # .app を作る（dist/Code Viewer.app）
 scripts/bundle.sh
@@ -149,7 +171,7 @@ scripts/update_mermaid.sh <バージョン>
 core/     ハイライト・定義索引・ファイル内の解決・Markdown変換（GUIに依存しないライブラリ）
 app/      Tauri 2 のアプリ本体（コマンド、プレビュー用 cvfile:// と同梱ファイル用 cvasset:// のプロトコル）
 ui/       画面（素のHTML/CSS/JS。ビルド工程なし）
-scripts/  .app の作成、アイコン生成、mermaidの更新
+scripts/  .app の作成、cvコマンド、アイコン生成、mermaidの更新
 playground/  動作確認用のサンプル（確認手順は playground/README.md）
 ```
 

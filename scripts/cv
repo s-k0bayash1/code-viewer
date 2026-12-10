@@ -1,0 +1,73 @@
+#!/bin/sh
+# Code Viewer をコマンドラインから開く。
+#
+#   cv              今いるフォルダを開く
+#   cv <フォルダ>     そのフォルダを開く
+#   cv <ファイル>     ファイルを開く（gitリポジトリの中ならリポジトリごと）
+#   cv <ファイル>:<行>  その行を表示する（grep -n やコンパイラの出力をそのまま渡せる）
+#
+# 呼ぶたびに新しいウィンドウ（別のプロセス）で開く。
+# アプリは CODE_VIEWER_APP、/Applications、~/Applications、このリポジトリの dist/ の順に探す。
+set -eu
+
+usage() {
+  echo "使い方: cv [フォルダ | ファイル[:行]]" >&2
+  exit 2
+}
+
+case "${1:-}" in
+  -h | --help) usage ;;
+esac
+[ $# -le 1 ] || usage
+target=${1:-.}
+
+# ファイルとして実在しなければ、末尾の :行 や :行:列 を外してみる
+path=$target
+suffix=
+for pattern in ':[0-9]*:[0-9]*' ':[0-9]*'; do
+  [ -e "$path" ] && break
+  head=${target%$pattern}
+  rest=${target#"$head"}
+  # 外した部分が「:数字」または「:数字:数字」のときだけ採用する
+  if [ -n "$head" ] && printf '%s' "$rest" | grep -Eqx '(:[0-9]+){1,2}'; then
+    path=$head
+    suffix=$rest
+  fi
+done
+if [ ! -e "$path" ]; then
+  echo "cv: 見つかりません: $target" >&2
+  exit 1
+fi
+
+# アプリはカレントフォルダを引き継がないので、絶対パスにして渡す
+if [ -d "$path" ]; then
+  abs=$(cd -- "$path" && pwd -P)
+else
+  abs=$(cd -- "$(dirname -- "$path")" && pwd -P)/$(basename -- "$path")
+fi
+
+# このスクリプトの実体の場所（PATHに置いたシンボリックリンクから呼ばれても、リポジトリを見つけるため）
+self=$0
+while [ -L "$self" ]; do
+  link=$(readlink -- "$self")
+  case $link in
+    /*) self=$link ;;
+    *) self=$(dirname -- "$self")/$link ;;
+  esac
+done
+repo=$(cd -- "$(dirname -- "$self")/.." && pwd -P)
+
+app=
+for candidate in "${CODE_VIEWER_APP:-}" "/Applications/Code Viewer.app" "$HOME/Applications/Code Viewer.app" "$repo/dist/Code Viewer.app"; do
+  if [ -n "$candidate" ] && [ -d "$candidate" ]; then
+    app=$candidate
+    break
+  fi
+done
+if [ -z "$app" ]; then
+  echo "cv: Code Viewer.app が見つかりません。リポジトリで scripts/bundle.sh を実行してください" >&2
+  exit 1
+fi
+
+# -n: すでに起動していても新しく起動する（起動中のアプリには --args が渡らないため）
+exec open -n -a "$app" --args "$abs$suffix"
