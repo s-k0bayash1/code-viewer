@@ -20,7 +20,7 @@ cat > "$APP/Contents/Info.plist" <<EOF
 <dict>
   <key>CFBundleName</key><string>Code Viewer</string>
   <key>CFBundleDisplayName</key><string>Code Viewer</string>
-  <key>CFBundleIdentifier</key><string>local.codeviewer.app</string>
+  <key>CFBundleIdentifier</key><string>io.github.s-k0bayash1.codeviewer</string>
   <key>CFBundleExecutable</key><string>code-viewer</string>
   <key>CFBundleIconFile</key><string>icon</string>
   <key>CFBundlePackageType</key><string>APPL</string>

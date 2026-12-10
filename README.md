@@ -210,3 +210,9 @@ flowchart LR
 画面はmacOS標準のWebKit（WKWebView）で描画するため、Chromiumを同梱せずアプリは小さく保てます。
 
 プレビューはsandbox付きiframeで表示し、アプリ本体とは別のオリジンとして扱います。Markdownプレビューで実行するのは同梱のmermaidだけで、Markdownに書かれたスクリプトやイベント属性（`onerror` など）はCSPで止めます。HTMLプレビューではスクリプトを実行しますが、アプリの機能（ファイル読み込みなど）は呼べず、`fetch` でフォルダ内のファイルを読むこともできません。画像・CSS・通常の `<script src>` は読み込めます。ES modules（`type="module"`）や `localStorage` を使うページは、プレビューでは正しく動かないことがあります。
+
+## ライセンス
+
+[MIT](LICENSE)。自由に使って構いませんが、無保証です。
+
+同梱しているmermaidのライセンスは [app/assets/mermaid.LICENSE](app/assets/mermaid.LICENSE) にあります。

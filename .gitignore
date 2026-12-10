@@ -1,3 +1,7 @@
 target/
 app/gen/
 dist/
+# Claude Code の個人用の設定（スキルや共有の設定は .claude/ に置いてコミットする）
+.claude/settings.local.json
+.claude/launch.json
+.claude/.cc-writes/
