@@ -42,11 +42,7 @@ cv src/main.rs:42      # 42行目を表示する。grep -n やコンパイラの
 
 呼ぶたびに新しいウィンドウで開きます。ウィンドウごとに別のアプリとして動くので、Dockにはその数だけアイコンが並びます。
 
-`cv` は `scripts/cv` です。`scripts/bundle.sh` で .app を作ってから、PATHの通ったフォルダにリンクを置きます。
-
-```sh
-ln -s "$PWD/scripts/cv" /usr/local/bin/cv
-```
+`cv` は `scripts/cv` です。[インストール](#インストール)すると使えるようになります。
 
 アプリは `/Applications`、`~/Applications`、このリポジトリの `dist/` の順に探します。ほかの場所に置いた場合は、環境変数 `CODE_VIEWER_APP` に .app のパスを指定してください。
 
@@ -134,9 +130,21 @@ sequenceDiagram
 
 開いたファイルはその都度索引を更新します。フォルダ全体の変更を反映するには開き直してください。
 
-## ビルド
+## インストール
 
 Rust（1.92以上）とXcode Command Line Toolsが必要です。
+
+```sh
+scripts/install.sh
+```
+
+ビルドして、アプリを `~/Applications` に、`cv` へのリンクを `~/.local/bin` に置きます。置き場所は環境変数 `APP_DIR` と `BIN_DIR` で変えられます。更新するときは `git pull` してから同じコマンドを実行します。
+
+`cv` はこのリポジトリの `scripts/cv` を指すリンクなので、リポジトリを移動したり消したりすると使えなくなります。
+
+## ビルド
+
+インストールと同じく、RustとXcode Command Line Toolsが必要です。
 
 ```sh
 # 開発用に起動
@@ -147,7 +155,7 @@ cargo run -p code-viewer -- src/main.rs:42   # 行を指定して開く
 scripts/bundle.sh
 ```
 
-`scripts/bundle.sh` は `/Applications` へのコピーまではしません。
+`scripts/bundle.sh` はアプリを作るだけで、どこにも置きません。
 
 ### 動作確認
 
@@ -171,7 +179,7 @@ scripts/update_mermaid.sh <バージョン>
 core/     ハイライト・定義索引・ファイル内の解決・Markdown変換（GUIに依存しないライブラリ）
 app/      Tauri 2 のアプリ本体（コマンド、プレビュー用 cvfile:// と同梱ファイル用 cvasset:// のプロトコル）
 ui/       画面（素のHTML/CSS/JS。ビルド工程なし）
-scripts/  .app の作成、cvコマンド、アイコン生成、mermaidの更新
+scripts/  .app の作成とインストール、cvコマンド、アイコン生成、mermaidの更新
 playground/  動作確認用のサンプル（確認手順は playground/README.md）
 ```
 
